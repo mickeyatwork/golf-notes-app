@@ -18,7 +18,13 @@ import { ensureValidUuid } from './services/courseService';
 
 export default function App() {
   const [currentView, setCurrentView] = useState('dashboard');
-  const [activeRound, setActiveRound] = useState(null);
+  const [activeRound, setActiveRound] = useState(() => {
+    try {
+      const saved = localStorage.getItem('golf_notes_active_round');
+      if (saved !== null) return JSON.parse(saved);
+    } catch { }
+    return null;
+  });
   const [analysisId, setAnalysisId] = useState(null);
 
   // Authentication State
@@ -26,6 +32,44 @@ export default function App() {
   const [userProfile, setUserProfile] = useState(null);
   const [isGuest, setIsGuest] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
+
+  // PWA Install State
+  const [installPrompt, setInstallPrompt] = useState(null);
+  const [isAppInstalled, setIsAppInstalled] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.matchMedia?.('(display-mode: standalone)').matches ||
+      window.navigator?.standalone === true
+    );
+  });
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    const handleAppInstalled = () => {
+      setIsAppInstalled(true);
+      setInstallPrompt(null);
+    };
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    window.addEventListener('appinstalled', handleAppInstalled);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+      window.removeEventListener('appinstalled', handleAppInstalled);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!installPrompt) return 'unavailable';
+    installPrompt.prompt();
+    const { outcome } = await installPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setIsAppInstalled(true);
+      setInstallPrompt(null);
+    }
+    return outcome;
+  };
 
   // Bag State (Persisted in LocalStorage per user session, starts empty for new users)
   const [bag, setBag] = useState(() => {
@@ -58,6 +102,17 @@ export default function App() {
       localStorage.setItem('golf_notes_rounds', JSON.stringify(rounds));
     } catch (e) { }
   }, [rounds]);
+
+  // Persist active round across page refreshes
+  useEffect(() => {
+    try {
+      if (activeRound) {
+        localStorage.setItem('golf_notes_active_round', JSON.stringify(activeRound));
+      } else {
+        localStorage.removeItem('golf_notes_active_round');
+      }
+    } catch { }
+  }, [activeRound]);
 
   // Password Recovery State
   const [showPasswordRecoveryModal, setShowPasswordRecoveryModal] = useState(false);
@@ -191,6 +246,7 @@ export default function App() {
     setSession(null);
     setUserProfile(null);
     setIsGuest(false);
+    setActiveRound(null);
     setCurrentView('dashboard');
   };
 
@@ -375,6 +431,9 @@ export default function App() {
                   setUserProfile(p => ({ ...p, ...updated }));
                 }}
                 onSwitchToAuth={() => setIsGuest(false)}
+                installPrompt={installPrompt}
+                isAppInstalled={isAppInstalled}
+                onInstallApp={handleInstallApp}
               />
             )}
 
