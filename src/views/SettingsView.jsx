@@ -42,6 +42,9 @@ export default function SettingsView({
   onSignOut,
   onProfileUpdated,
   onSwitchToAuth,
+  installPrompt,
+  isAppInstalled,
+  onInstallApp,
 }) {
   const [tab, setTab] = useState('profile');
 
@@ -78,6 +81,28 @@ export default function SettingsView({
 
   // --- Sign Out Confirmation ---
   const [showSignOutConfirm, setShowSignOutConfirm] = useState(false);
+
+  // --- Install App State ---
+  const [showInstallGuide, setShowInstallGuide] = useState(false);
+  const [installFeedback, setInstallFeedback] = useState('');
+  const isIOS = typeof navigator !== 'undefined' && (
+    /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+  );
+
+  const handleInstallClick = async () => {
+    setInstallFeedback('');
+    if (installPrompt && onInstallApp) {
+      const outcome = await onInstallApp();
+      if (outcome === 'accepted') {
+        setInstallFeedback('Golf Notes is installing to your home screen!');
+      } else if (outcome === 'dismissed') {
+        setInstallFeedback('Install dismissed — you can install anytime from here.');
+      }
+    } else {
+      setShowInstallGuide(prev => !prev);
+    }
+  };
 
   // --- Admin State ---
   const [syncState, setSyncState] = useState('idle');
@@ -1069,6 +1094,77 @@ export default function SettingsView({
               )}
             </button>
           </form>
+
+          {/* Install App to Phone Card */}
+          <div className="bg-white p-5 rounded-2xl border border-gray-100 shadow-sm space-y-3">
+            <div className="flex items-center justify-between border-b border-gray-100 pb-2">
+              <div className="flex items-center gap-2">
+                <span className="text-green-700">
+                  <Icons.Smartphone />
+                </span>
+                <h4 className="font-bold text-gray-900 text-base">Install App to Phone</h4>
+              </div>
+              {isAppInstalled && (
+                <span className="inline-block bg-green-50 text-green-700 text-[10px] font-black uppercase px-2.5 py-1 rounded-full border border-green-200">
+                  ✓ Installed
+                </span>
+              )}
+            </div>
+
+            {isAppInstalled ? (
+              <p className="text-xs text-gray-500 leading-relaxed">
+                Golf Notes is already installed on your device and running in fullscreen app mode.
+              </p>
+            ) : (
+              <>
+                <p className="text-xs text-gray-500 leading-relaxed">
+                  Add Golf Notes to your phone&apos;s home screen for fullscreen course play, faster launch, and offline readiness.
+                </p>
+
+                {installFeedback && (
+                  <div className="bg-green-50 border border-green-200 text-green-800 p-3 rounded-xl text-xs font-semibold">
+                    {installFeedback}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleInstallClick}
+                  className="w-full bg-green-600 hover:bg-green-700 text-white font-bold py-3 rounded-xl text-sm transition shadow-sm flex items-center justify-center gap-2 active:scale-[0.99]"
+                >
+                  <Icons.Download />
+                  {installPrompt ? 'Install Golf Notes' : (showInstallGuide ? 'Hide Install Steps' : 'How to Install to Phone')}
+                </button>
+
+                {!installPrompt && showInstallGuide && (
+                  <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 space-y-3 text-xs text-gray-700">
+                    {isIOS ? (
+                      <>
+                        <p className="font-bold text-gray-900">iPhone / iPad (Safari)</p>
+                        <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
+                          <li>Tap the <span className="font-bold">Share</span> button at the bottom of Safari.</li>
+                          <li>Scroll down and tap <span className="font-bold">Add to Home Screen</span>.</li>
+                          <li>Tap <span className="font-bold">Add</span> in the top-right corner.</li>
+                        </ol>
+                      </>
+                    ) : (
+                      <>
+                        <p className="font-bold text-gray-900">Android (Chrome) / Desktop</p>
+                        <ol className="list-decimal list-inside space-y-1.5 leading-relaxed">
+                          <li>Tap the browser <span className="font-bold">⋮ menu</span> in the top-right corner.</li>
+                          <li>Select <span className="font-bold">Install app</span> or <span className="font-bold">Add to Home screen</span>.</li>
+                          <li>Confirm by tapping <span className="font-bold">Install</span>.</li>
+                        </ol>
+                        <p className="text-[11px] text-gray-500 pt-1 border-t border-gray-200">
+                          On iPhone/iPad? Open this page in <span className="font-semibold">Safari</span>, tap <span className="font-semibold">Share</span>, then <span className="font-semibold">Add to Home Screen</span>.
+                        </p>
+                      </>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </div>
 
           {/* Account Actions / Sign Out */}
           <div className="pt-2">
